@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aralin Arcade: Level Select</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Pixel Font for headers, Poppins for readable text -->
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Poppins:wght@400;600;800&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Tailwind Configuration -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Poppins', 'sans-serif'],
+                        pixel: ['"Press Start 2P"', 'cursive'],
+                    },
+                    colors: {
+                        darkTurquoise: {
+                            DEFAULT: '#008B8B',
+                            light: '#20B2AA',
+                            dark: '#006666',
+                        },
+                        boss: {
+                            DEFAULT: '#ff3366',
+                            light: '#fff0f3',
+                        }
+                    },
+                    animation: {
+                        'float': 'float 3s ease-in-out infinite',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-5px)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #f8fafc; /* Light slate background */
+            color: #1e293b;
+            overflow-x: hidden;
+        }
+
+        /* Subtle Light Scanlines */
+        .scanlines::before {
+            content: " ";
+            display: block;
+            position: fixed;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, 0.03) 50%);
+            z-index: 100;
+            background-size: 100% 4px;
+            pointer-events: none;
+        }
+
+        /* Moving Grid Background (Light Mode) */
+        .cyber-grid {
+            position: fixed;
+            bottom: 0;
+            left: -50%;
+            width: 200%;
+            height: 50vh;
+            background-image: 
+                linear-gradient(to right, rgba(0, 139, 139, 0.1) 1px, transparent 1px),
+                linear-gradient(to top, rgba(0, 139, 139, 0.1) 1px, transparent 1px);
+            background-size: 40px 40px;
+            transform: perspective(500px) rotateX(60deg);
+            animation: gridMove 20s linear infinite;
+            z-index: -1;
+            box-shadow: inset 0 100px 100px -50px #f8fafc;
+        }
+        @keyframes gridMove {
+            0% { background-position: 0 0; }
+            100% { background-position: 0 400px; }
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 10px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #008B8B; border: 2px solid #f1f5f9; border-radius: 5px; }
+
+        /* Light Arcade Button Style (Blocky Retro Shadows) */
+        .arcade-btn {
+            background-color: #ffffff;
+            border: 2px solid #cbd5e1;
+            box-shadow: 4px 4px 0 #cbd5e1;
+            transition: all 0.1s;
+            color: #64748b;
+        }
+        .arcade-btn:active, .arcade-btn.active-tab {
+            transform: translate(2px, 2px);
+            box-shadow: 2px 2px 0 #006666;
+            background-color: #008B8B;
+            color: #fff;
+            border-color: #006666;
+        }
+
+        /* Game Card Hover (Light Theme) */
+        .level-card {
+            background-color: #ffffff;
+            border: 2px solid #e2e8f0;
+            box-shadow: 6px 6px 0 #e2e8f0;
+            transition: all 0.2s ease-in-out;
+        }
+        .level-card:hover {
+            transform: translate(-2px, -2px);
+            border-color: #008B8B;
+            box-shadow: 8px 8px 0 #008B8B;
+            z-index: 10;
+        }
+        
+        .boss-card {
+            background-color: #fff0f3;
+            border: 2px solid #fecdd3;
+            box-shadow: 6px 6px 0 #fecdd3;
+            transition: all 0.2s ease-in-out;
+        }
+        .boss-card:hover {
+            transform: translate(-2px, -2px);
+            border-color: #ff3366;
+            box-shadow: 8px 8px 0 #ff3366;
+        }
+
+        /* Button inside cards */
+        .play-btn {
+            border: 2px solid transparent;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.15);
+            transition: all 0.1s;
+        }
+        .play-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 0 0 transparent;
+        }
+
+        /* Initial animation for cards */
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="scanlines">
+
+    <div class="cyber-grid"></div>
+
+    <!-- Header / HUD -->
+    <header class="w-full border-b-4 border-darkTurquoise bg-white/95 backdrop-blur-sm sticky top-0 z-40 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 py-4 sm:py-5">
+            <div class="flex flex-col lg:flex-row justify-between items-center gap-6">
+                
+                <!-- Game Title -->
+                <div class="flex items-center gap-4 animate-float">
+                    <div class="bg-darkTurquoise p-3 rounded shadow-[4px_4px_0_#006666]">
+                        <i data-lucide="gamepad-2" class="w-8 h-8 text-white"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-pixel text-darkTurquoise">ARALIN ARCADE</h1>
+                        <p class="text-[10px] sm:text-xs font-pixel text-slate-400 mt-2 tracking-widest">S.Y. 2025-2026</p>
+                    </div>
+                </div>
+
+                <!-- World Select (Navigation) -->
+                <div class="flex flex-col sm:flex-row items-center gap-3 bg-slate-50 p-3 rounded-lg border-2 border-slate-200">
+                    <span class="font-pixel text-[10px] text-slate-500 mb-1 sm:mb-0 sm:mr-2">SELECT WORLD:</span>
+                    <div class="flex gap-4">
+                        <button onclick="switchWorld('fil5')" id="btn-fil5" class="arcade-btn active-tab px-4 py-3 rounded-md font-bold text-xs sm:text-sm flex items-center gap-2">
+                            <i data-lucide="map" class="w-4 h-4"></i> MUNDO 1: FIL 5
+                        </button>
+                        <button onclick="switchWorld('fil1')" id="btn-fil1" class="arcade-btn px-4 py-3 rounded-md font-bold text-xs sm:text-sm flex items-center gap-2">
+                            <i data-lucide="swords" class="w-4 h-4"></i> MUNDO 2: FIL 1
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Game Area -->
+    <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 w-full relative z-10">
+        
+        <!-- Status Bar -->
+        <div class="mb-8 bg-white border-2 border-slate-300 shadow-[4px_4px_0_#e2e8f0] p-4 rounded-lg flex items-center justify-between" id="status-bar">
+            <!-- Injected via JS -->
+        </div>
+
+        <!-- Levels Grid -->
+        <div id="levels-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 pb-12">
+            <!-- Levels will be injected here via JavaScript -->
+        </div>
+
+    </main>
+
+    <!-- Game Screen Modal (Iframe) -->
+    <div id="game-modal" class="fixed inset-0 z-50 hidden opacity-0 transition-opacity duration-300 flex items-center justify-center p-2 sm:p-6">
+        <div class="absolute inset-0 bg-slate-900/80 backdrop-blur-sm" onclick="closeModal()"></div>
+        
+        <div class="relative w-full h-full max-w-6xl max-h-[90vh] bg-white border-4 border-darkTurquoise shadow-[8px_8px_0_#006666] rounded-xl flex flex-col overflow-hidden transform scale-95 transition-transform duration-300" id="modal-content">
+            
+            <!-- Modal Header -->
+            <div class="bg-slate-50 border-b-4 border-darkTurquoise px-4 py-3 flex justify-between items-center z-10">
+                <div class="flex items-center gap-3">
+                    <div id="modal-icon" class="text-darkTurquoise"></div>
+                    <div>
+                        <h3 id="modal-title" class="font-pixel text-[10px] sm:text-xs text-slate-800 tracking-wider">LOADING...</h3>
+                    </div>
+                </div>
+                <button onclick="closeModal()" class="font-pixel text-[10px] text-white bg-red-500 hover:bg-red-600 px-3 py-2 rounded border-b-4 border-red-700 active:translate-y-1 active:border-b-0 transition-all">
+                    [X] EXIT
+                </button>
+            </div>
+            
+            <!-- Modal Body (Iframe) -->
+            <div class="flex-grow relative bg-slate-100 w-full h-full" id="iframe-container">
+                <!-- Loading Screen -->
+                <div class="absolute inset-0 flex flex-col items-center justify-center text-darkTurquoise">
+                    <i data-lucide="loader-2" class="w-12 h-12 animate-spin mb-4"></i>
+                    <span class="font-pixel text-xs">INITIALIZING LEVEL...</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Database
+        const database = {
+            "fil5": {
+                worldName: "Mundo 1: Filipino 5",
+                chapter: "Termino 2",
+                description: "Handa ka na ba? Tapusin ang lahat ng lebel sa Ikalawang Termino!",
+                items: [
+                    { id: "f5-1", title: "LEBEL 1", subtitle: "T2_FILIPINO 5_UNANG SIKLO", src: "https://www.canva.com/design/DAGzLzTYrFY/FZtxsIM3NhDTU_cHEKSx-Q/view?embed", type: "canva" },
+                    { id: "f5-2", title: "LEBEL 2", subtitle: "TERMINO 2_SIKLO 2", src: "https://www.canva.com/design/DAG0ibRdzw0/piWmKVp4IRD4L7WT7oVg8g/view?embed", type: "canva" },
+                    { id: "f5-3", title: "LEBEL 3", subtitle: "TERMINO 2_SIKLO 3", src: "https://www.canva.com/design/DAG1kTU9TEE/y-k8rJFzF7jz8t9OelwmKQ/view?embed", type: "canva" },
+                    { id: "f5-4", title: "LEBEL 4", subtitle: "TERMINO 2_SIKLO 4", src: "https://www.canva.com/design/DAG2TBOnzh8/8us2KdLtX08I_-1uYUOY6A/view?embed", type: "canva" },
+                    { id: "f5-5", title: "LEBEL 5", subtitle: "PAGSULAT NG BALITA", src: "https://www.canva.com/design/DAG4ouoitsI/_KBK3WUFSYRFEtuSV9aX8g/view?embed", type: "canva" },
+                    { id: "f5-6", title: "LEBEL 6", subtitle: "SIKLO 6_PT1 at ETA Rebyu", src: "https://www.canva.com/design/DAG54wO_pQU/GN5e4WsodQ92bH4lu34eTA/view?embed", type: "canva" },
+                    { id: "f5-7", title: "LEBEL 7", subtitle: "SIKLO 7_PT2", src: "https://www.canva.com/design/DAG58FePNXs/mxfGAMymHDSrN-6GKmRaYw/view?embed", type: "canva" },
+                    { id: "f5-8", title: "BOSS STAGE", subtitle: "Escape Room (ETA Rebyuwer)", src: "https://www.canva.com/design/DAG6aI1qdMo/RhdriTomBYxn30g_zgFwvg/view?embed", type: "canva", highlight: true },
+                    { id: "f5-9", title: "BONUS STAGE", subtitle: "Kalipunan ng mga Paksa", src: "https://www.canva.com/design/DAG6cvGDV9k/fVBkewF83jwmOd_SCZukbw/view?embed", type: "canva", highlight: true }
+                ]
+            },
+            "fil1": {
+                worldName: "Mundo 2: Filipino 1",
+                chapter: "Termino 3",
+                description: "Pumasok sa Ikatlong Termino. Kumpletuhin ang mga misyon!",
+                items: [
+                    { id: "f1-1", title: "LEBEL 1", subtitle: "AY2526_FIL1_T3_S1", src: "https://www.canva.com/design/DAG95goVYKM/H9-U4c17sTvHdxqHcEmtwQ/view?embed", type: "canva" },
+                    { id: "f1-2", title: "LEBEL 2", subtitle: "AY2526_FIL1_T3_S2", src: "https://www.canva.com/design/DAG_axj8Jdk/7q52QaWtbi-IeJPfh7mzXg/view?embed", type: "canva" },
+                    { id: "f1-3", title: "LEBEL 3", subtitle: "AY2526_FIL1_T3_S3", src: "https://www.canva.com/design/DAHAI8YklP0/zFT1HnFzbid5v-cxok9A6Q/view?embed", type: "canva" },
+                    { id: "f1-4", title: "LEBEL 4", subtitle: "AY2526_FIL1_T3_S4", src: "https://www.canva.com/design/DAHA4BkACmM/pA_d4L2Vu3KeZA1zqnubNQ/view?embed", type: "canva" },
+                    { id: "f1-5", title: "LEBEL 5", subtitle: "AY2526_FIL1_T3_S5", src: "https://www.canva.com/design/DAHCrsyVTJg/fPgldrRSsZpybiSn_T62sQ/view?embed", type: "canva" },
+                    { id: "f1-6", title: "LEBEL 6", subtitle: "AY2526_FIL1_T3_S6", src: "https://www.canva.com/design/DAHDIaq_ugk/UbmI9ZR24FOgdg_D5KfrZw/view?embed", type: "canva" }
+                ]
+            }
+        };
+
+        let currentWorld = "fil5";
+
+        document.addEventListener("DOMContentLoaded", () => {
+            lucide.createIcons();
+            renderWorld(currentWorld);
+        });
+
+        function switchWorld(worldId) {
+            if (currentWorld === worldId) return;
+            currentWorld = worldId;
+
+            // Update Tab UI
+            document.querySelectorAll('.arcade-btn').forEach(btn => {
+                if (btn.id === `btn-${worldId}`) {
+                    btn.classList.add('active-tab');
+                } else {
+                    btn.classList.remove('active-tab');
+                }
+            });
+
+            renderWorld(worldId);
+        }
+
+        function renderWorld(worldId) {
+            const data = database[worldId];
+            const statusBar = document.getElementById('status-bar');
+            const gridContainer = document.getElementById('levels-grid');
+
+            gridContainer.innerHTML = '';
+
+            // Render HUD / Status Bar (Light Mode Style)
+            statusBar.innerHTML = `
+                <div class="flex items-center gap-4">
+                    <i data-lucide="globe-2" class="w-8 h-8 text-darkTurquoise"></i>
+                    <div>
+                        <h2 class="font-pixel text-[12px] sm:text-sm text-slate-800 mb-1">CURRENT: ${data.worldName.toUpperCase()}</h2>
+                        <p class="text-xs font-sans text-slate-500">${data.description}</p>
+                    </div>
+                </div>
+                <div class="hidden sm:flex flex-col items-end">
+                    <span class="font-pixel text-[10px] text-slate-400">CHAPTER</span>
+                    <span class="font-pixel text-xs text-darkTurquoise">${data.chapter.toUpperCase()}</span>
+                </div>
+            `;
+
+            // Render Level Cards
+            data.items.forEach((item, index) => {
+                const isCanva = item.type === 'canva';
+                const iconName = isCanva ? 'monitor-play' : 'file-code';
+                
+                // Styling based on boss stage or normal
+                const cardBaseClass = item.highlight ? 'boss-card' : 'level-card';
+                const textColor = item.highlight ? 'text-boss' : 'text-darkTurquoise';
+                const topBg = item.highlight ? 'bg-red-50' : 'bg-slate-50';
+                const btnColor = item.highlight ? 'bg-boss text-white' : 'bg-darkTurquoise text-white';
+                
+                const card = document.createElement('div');
+                card.className = `relative rounded-xl overflow-hidden cursor-pointer flex flex-col h-full group ${cardBaseClass}`;
+                card.style.animation = `fadeInUp 0.3s ease-out ${index * 0.1}s forwards`;
+                card.style.opacity = '0';
+                
+                card.innerHTML = `
+                    <!-- Top Screen area -->
+                    <div class="h-32 ${topBg} relative flex flex-col items-center justify-center border-b-2 border-slate-200">
+                        <!-- Polka dot pattern for light mode -->
+                        <div class="absolute inset-0 opacity-10" style="background-image: radial-gradient(#000 1px, transparent 1px); background-size: 10px 10px;"></div>
+                        
+                        <i data-lucide="${iconName}" class="w-12 h-12 ${textColor} mb-2 transform group-hover:scale-110 transition-transform drop-shadow-sm"></i>
+                        <span class="font-pixel text-[10px] text-slate-600 bg-white px-2 py-1 rounded border border-slate-300 shadow-sm">${isCanva ? 'SLIDE' : 'DOC'}</span>
+                        
+                        ${item.highlight ? `<div class="absolute top-2 right-2 text-boss"><i data-lucide="flame" class="w-5 h-5"></i></div>` : ''}
+                    </div>
+
+                    <!-- Info area -->
+                    <div class="p-4 flex flex-col flex-grow">
+                        <h3 class="font-pixel text-[11px] sm:text-[13px] ${textColor} mb-2 leading-tight">${item.title}</h3>
+                        <p class="font-sans text-xs text-slate-600 font-medium line-clamp-2 flex-grow">${item.subtitle}</p>
+                        
+                        <button onclick="openModal('${worldId}', '${item.id}')" class="mt-4 w-full play-btn font-pixel text-[10px] py-3 rounded font-bold ${btnColor} flex items-center justify-center gap-2">
+                            <i data-lucide="play" class="w-3 h-3 fill-current"></i> START
+                        </button>
+                    </div>
+                `;
+                gridContainer.appendChild(card);
+            });
+            
+            lucide.createIcons();
+        }
+
+        // Play/Modal Logic
+        function openModal(worldId, itemId) {
+            const material = database[worldId].items.find(m => m.id === itemId);
+            if(!material) return;
+
+            const modal = document.getElementById('game-modal');
+            const wrapper = document.getElementById('modal-content');
+            const container = document.getElementById('iframe-container');
+            
+            document.getElementById('modal-title').textContent = `${material.title} : ${material.subtitle.toUpperCase()}`;
+            
+            const iconName = material.type === 'canva' ? 'monitor-play' : 'file-code';
+            document.getElementById('modal-icon').innerHTML = `<i data-lucide="${iconName}" class="w-4 h-4"></i>`;
+            lucide.createIcons();
+
+            const iframe = document.createElement('iframe');
+            iframe.src = material.src;
+            iframe.className = "absolute top-0 left-0 w-full h-full border-none z-10 bg-white";
+            iframe.setAttribute('allowfullscreen', 'allowfullscreen');
+            iframe.setAttribute('loading', 'lazy');
+            
+            Array.from(container.children).forEach(child => {
+                if(child.tagName === 'IFRAME') child.remove();
+            });
+            
+            setTimeout(() => {
+                container.appendChild(iframe);
+            }, 500);
+
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                wrapper.classList.remove('scale-95');
+                wrapper.classList.add('scale-100');
+            }, 10);
+            
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('game-modal');
+            const wrapper = document.getElementById('modal-content');
+            const container = document.getElementById('iframe-container');
+            
+            modal.classList.add('opacity-0');
+            wrapper.classList.remove('scale-100');
+            wrapper.classList.add('scale-95');
+            
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                Array.from(container.children).forEach(child => {
+                    if(child.tagName === 'IFRAME') child.remove();
+                });
+                document.body.style.overflow = 'auto';
+            }, 300);
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !document.getElementById('game-modal').classList.contains('hidden')) {
+                closeModal();
+            }
+        });
+    </script>
+</body>
+</html>
